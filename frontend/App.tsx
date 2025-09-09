@@ -1,9 +1,10 @@
 //Componente principal de la aplicacion
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import AdminDashboard from './AdminDashboard';
 import CoordinatorDashboard from './CoordinatorDashboard';
 import { API_CONFIG } from './config/api';
+import storageService from './SRC/services/storage-simple';
 
 export default function App() {
     console.log('App simple renderizando...');
@@ -13,14 +14,18 @@ export default function App() {
     const [password, setPassword] = useState('');
     const [userRole, setUserRole] = useState('');
     const [userData, setUserData] = useState(null);
-    const [currentModule, setCurrentModule] = useState('');
-
-    const handleLogin = async () => {
+    const [currentModule, setCurrentModule] = useState('');    const handleLogin = useCallback(async () => {
         if (!username || !password) {
             Alert.alert('Error', 'Por favor completa todos los campos');
             return;
-        }        try {
-            const result = await fetch(`${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.LOGIN}`, {
+        }
+        
+        const loginUrl = `${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.LOGIN}`;
+        console.log('URL de login:', loginUrl);
+        console.log('Base URL:', API_CONFIG.BASE_URL);
+
+        try {
+            const result = await fetch(loginUrl, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -35,7 +40,7 @@ export default function App() {
                 setUserRole(data.data.user.role);
                 setUserData(data.data.user);
                 Alert.alert('Éxito', `¡Bienvenido ${data.data.user.firstName}!`);
-                localStorage.setItem('token', data.data.token);
+                await storageService.setItem('token', data.data.token);
             } else {
                 Alert.alert('Error', data.message || 'Credenciales incorrectas');
             }
@@ -43,25 +48,20 @@ export default function App() {
             console.error('Error en login:', error);
             Alert.alert('Error', 'Error de conexión con el servidor');
         }
-    };
+    }, [username, password]);
 
-    const handleLogout = () => {
-        setIsLoggedIn(false);
+    const handleLogout = useCallback(async () => {        setIsLoggedIn(false);
         setUsername('');
         setPassword('');
         setUserRole('');
         setUserData(null);
         setCurrentModule('');
-        localStorage.removeItem('token');
-    };
-
-    const handleNavigateToModule = (module: string) => {
+        await storageService.removeItem('token');
+    }, []);    const handleNavigateToModule = useCallback((module: string) => {
         setCurrentModule(module);
-    };
-
-    const handleBackToDashboard = () => {
+    }, []);    const handleBackToDashboard = useCallback(() => {
         setCurrentModule('');
-    };
+    }, []);
 
     // Dashboard principal después del login
     if (isLoggedIn) {

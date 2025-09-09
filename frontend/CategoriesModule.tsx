@@ -10,7 +10,7 @@ import {
     Modal,
 } from 'react-native';
 import { API_CONFIG } from './config/api';
-import { storageService } from './SRC/services/storage';
+import storageService from './SRC/services/storage-simple';
 
 interface Category {
     _id: string;
@@ -165,6 +165,29 @@ const CategoriesModule: React.FC<CategoriesModuleProps> = ({ userRole, onBack })
         }
     };
 
+    const toggleCategoryStatus = async (category: Category) => {
+        try {
+            const token = await storageService.getItem('token');
+            const response = await fetch(`${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.CATEGORIES}/${category._id}/status`, {
+                method: 'PATCH',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ isActive: !category.isActive }),
+            });
+            const data = await response.json();
+            if (data.success) {
+                fetchCategories();
+            } else {
+                Alert.alert('Error', data.message || 'No se pudo cambiar el estado');
+            }
+        } catch (error) {
+            console.error('Error toggling category status:', error);
+            Alert.alert('Error', 'Error de conexión al cambiar el estado');
+        }
+    };
+
     return (
         <View style={styles.container}>
             <View style={styles.header}>
@@ -232,12 +255,22 @@ const CategoriesModule: React.FC<CategoriesModuleProps> = ({ userRole, onBack })
                                     </TouchableOpacity>
                                     
                                     {userRole === 'admin' && (
-                                        <TouchableOpacity
-                                            style={styles.deleteButton}
-                                            onPress={() => handleDeleteCategory(category)}
-                                        >
-                                            <Text style={styles.deleteButtonText}>🗑️ Eliminar</Text>
-                                        </TouchableOpacity>
+                                        <>
+                                            <TouchableOpacity
+                                                style={styles.deleteButton}
+                                                onPress={() => handleDeleteCategory(category)}
+                                            >
+                                                <Text style={styles.deleteButtonText}>🗑️ Eliminar</Text>
+                                            </TouchableOpacity>
+                                            <TouchableOpacity
+                                                style={category.isActive ? styles.deactivateButton : styles.activateButton}
+                                                onPress={() => toggleCategoryStatus(category)}
+                                            >
+                                                <Text style={styles.toggleButtonText}>
+                                                    {category.isActive ? 'Desactivar' : 'Activar'}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        </>
                                     )}
                                 </View>
                             </View>
@@ -488,6 +521,22 @@ const styles = StyleSheet.create({
     deleteButtonText: {
         color: '#fff',
         fontSize: 12,
+        fontWeight: 'bold',
+    },
+    activateButton: {
+        backgroundColor: '#4CAF50',
+        padding: 8,
+        borderRadius: 6,
+        marginLeft: 8,
+    },
+    deactivateButton: {
+        backgroundColor: '#F44336',
+        padding: 8,
+        borderRadius: 6,
+        marginLeft: 8,
+    },
+    toggleButtonText: {
+        color: '#fff',
         fontWeight: 'bold',
     },
     // Estilos del modal

@@ -5,8 +5,8 @@ const getApiBaseUrl = () => {
   // Para desarrollo local
   if (__DEV__) {
     if (Platform.OS === 'android') {
-      // Para emulador Android, usa 10.0.2.2 que mapea a localhost del host
-      return 'http://10.0.2.2:5000';
+      // Para emulador Android con Expo, usa la IP de red local
+      return 'http://172.16.101.193:5000';
     } else if (Platform.OS === 'ios') {
       // Para simulador iOS, localhost funciona
       return 'http://localhost:5000';

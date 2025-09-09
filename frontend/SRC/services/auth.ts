@@ -1,4 +1,4 @@
-import { storageService } from './storage';
+import storageService from './storage-simple';
 import { apiService } from './api';
 import { LoginCredentials, LoginResponse, User, ChangePasswordData, ApiResponse } from "../types";
 

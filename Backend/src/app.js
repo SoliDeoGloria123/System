@@ -21,6 +21,12 @@ app.use(cors({
         'http://localhost:8081',
         'http://localhost:8082',
         'http://localhost:8083',
+        // Direcciones de red local para Expo
+        'exp://172.16.101.193:8081',
+        'http://172.16.101.193:8081',
+        'http://172.16.101.193:5000',
+        // Permitir todas las IPs para desarrollo
+        '*'
     ],
     credentials: true
 }));

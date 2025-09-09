@@ -20,15 +20,22 @@ router.get('/dashboard', verifyToken, async (req, res) => {
         const totalCategories = await Category.countDocuments();
         const totalSubcategories = await Subcategory.countDocuments();
         const totalProducts = await Product.countDocuments();
-        
-        // Valor total del inventario
+          // Valor total del inventario
         const products = await Product.find();
         const totalProductValue = products.reduce((total, product) => {
-            return total + (product.price * product.stock);
+            const stockQuantity = product.stock && typeof product.stock === 'object' 
+                ? product.stock.quantity || 0 
+                : product.stock || 0;
+            return total + (product.price * stockQuantity);
         }, 0);
 
         // Productos con stock bajo (menos de 10 unidades)
-        const lowStockProducts = await Product.find({ stock: { $lt: 10 } })
+        const lowStockProducts = await Product.find({
+            $or: [
+                { 'stock.quantity': { $lt: 10 } },
+                { stock: { $lt: 10, $type: 'number' } }
+            ]
+        })
             .select('name stock')
             .limit(10);
 
@@ -79,14 +86,14 @@ router.get('/dashboard', verifyToken, async (req, res) => {
 router.get('/inventory', verifyToken, async (req, res) => {
     try {
         const totalProducts = await Product.countDocuments();
-        
-        // Valor total del inventario
+          // Valor total del inventario
         const products = await Product.find();
         const totalProductValue = products.reduce((total, product) => {
-            return total + (product.price * product.stock);
-        }, 0);
-
-        // Productos por categoría
+            const stockQuantity = product.stock && typeof product.stock === 'object' 
+                ? product.stock.quantity || 0 
+                : product.stock || 0;
+            return total + (product.price * stockQuantity);
+        }, 0);        // Productos por categoría
         const productsByCategory = await Product.aggregate([
             {
                 $lookup: {
@@ -107,10 +114,27 @@ router.get('/inventory', verifyToken, async (req, res) => {
             },
             { $unwind: '$categoryInfo' },
             {
+                $addFields: {
+                    stockQuantity: {
+                        $cond: {
+                            if: { $type: '$stock' },
+                            then: {
+                                $cond: {
+                                    if: { $eq: [{ $type: '$stock' }, 'object'] },
+                                    then: { $ifNull: ['$stock.quantity', 0] },
+                                    else: { $ifNull: ['$stock', 0] }
+                                }
+                            },
+                            else: 0
+                        }
+                    }
+                }
+            },
+            {
                 $group: {
                     _id: '$categoryInfo.name',
                     count: { $sum: 1 },
-                    totalValue: { $sum: { $multiply: ['$price', '$stock'] } }
+                    totalValue: { $sum: { $multiply: ['$price', '$stockQuantity'] } }
                 }
             },
             { $sort: { count: -1 } }

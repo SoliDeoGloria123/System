@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert } from 'react-native';
 import { API_CONFIG } from './config/api';
-import { storageService } from './SRC/services/storage';
+import storageService from './SRC/services/storage-simple';
 
 interface ReportData {
     totalUsers: number;
@@ -86,10 +86,9 @@ export default function ReportsModule({ userRole, onBack }: ReportsModuleProps) 
                         <Text style={styles.statNumber}>{reportData.totalSubcategories}</Text>
                         <Text style={styles.statLabel}>Subcategorías</Text>
                     </View>
-                    
-                    {userRole === 'admin' && (
+                      {userRole === 'admin' && (
                         <View style={[styles.statCard, styles.warningCard]}>
-                            <Text style={styles.statNumber}>{reportData.totalUsers}</Text>
+                            <Text style={styles.statNumber}>{reportData.totalUsers || 0}</Text>
                             <Text style={styles.statLabel}>Usuarios</Text>
                         </View>
                     )}
@@ -174,17 +173,15 @@ export default function ReportsModule({ userRole, onBack }: ReportsModuleProps) 
                         <Text style={styles.userNumber}>{reportData.totalUsers}</Text>
                         <Text style={styles.userLabel}>Total de Usuarios</Text>
                     </View>
-                </View>
-
-                <View style={styles.roleSection}>
+                </View>                <View style={styles.roleSection}>
                     <Text style={styles.sectionTitle}>Usuarios por Rol</Text>
                     <View style={styles.roleItem}>
                         <Text style={styles.roleName}>Administradores</Text>
-                        <Text style={styles.roleCount}>{reportData.usersByRole.admin}</Text>
+                        <Text style={styles.roleCount}>{reportData?.usersByRole?.admin || 0}</Text>
                     </View>
                     <View style={styles.roleItem}>
                         <Text style={styles.roleName}>Coordinadores</Text>
-                        <Text style={styles.roleCount}>{reportData.usersByRole.coordinator}</Text>
+                        <Text style={styles.roleCount}>{reportData?.usersByRole?.coordinator || 0}</Text>
                     </View>
                 </View>
             </View>

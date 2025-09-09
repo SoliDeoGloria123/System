@@ -1,6 +1,18 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
-import { storageService } from './storage';
+import storageService from './storage-simple';
+import { Platform } from 'react-native';
 
+// Configuración de URL basada en la plataforma
+const getApiBaseUrl = () => {
+    if (Platform.OS === 'android') {
+        // Para emulador Android con Expo, usa la IP de red local
+        return 'http://172.16.101.193:5000/api';
+    } else if (Platform.OS === 'ios') {
+        return 'http://localhost:5000/api';
+    } else {
+        return 'http://localhost:5000/api';
+    }
+};
 
 interface ApiResponse<T = any> {
     success: boolean;
@@ -12,7 +24,7 @@ interface ApiResponse<T = any> {
 
 class ApiService {
     private instance: AxiosInstance;
-    private baseURL: string = 'http://localhost:5000/api'; // api publica del backend
+    private baseURL: string = getApiBaseUrl(); // URL dinámica según la plataforma
 
     constructor() {
         this.instance = axios.create({

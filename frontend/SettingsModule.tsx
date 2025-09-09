@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, Switch } from 'react-native';
 import { API_CONFIG } from './config/api';
-import { storageService } from './SRC/services/storage';
+import storageService from './SRC/services/storage-simple';
 
 interface SettingsData {
     general: {

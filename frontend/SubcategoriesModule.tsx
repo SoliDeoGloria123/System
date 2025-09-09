@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, Alert, ScrollView } from 'react-native';
 import { API_CONFIG } from './config/api';
-import { storageService } from './SRC/services/storage';
+import storageService from './SRC/services/storage-simple';
 
 interface Subcategory {
     _id: string;

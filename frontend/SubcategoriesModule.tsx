@@ -1,7 +1,42 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, Alert, ScrollView } from 'react-native';
+import { 
+    View, 
+    Text, 
+    TextInput, 
+    TouchableOpacity, 
+    StyleSheet, 
+    FlatList, 
+    Alert, 
+    ScrollView,
+    Modal,
+    Dimensions,
+    Platform
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { API_CONFIG } from './config/api';
 import { storageService } from './SRC/services/storage';
+
+const { width, height } = Dimensions.get('window');
+
+// Device detection
+const isTablet = width >= 768;
+const isDesktop = width >= 1024;
+const isPhone = width < 768;
+
+// Responsive calculations
+const getResponsiveValue = (phone: number, tablet: number, desktop: number) => {
+    if (isDesktop) return desktop;
+    if (isTablet) return tablet;
+    return phone;
+};
+
+const getColumns = () => getResponsiveValue(1, 2, 3);
+const getCardWidth = () => {
+    const columns = getColumns();
+    const spacing = 16;
+    const totalSpacing = spacing * (columns + 1);
+    return (width - totalSpacing) / columns;
+};
 
 interface Subcategory {
     _id: string;
@@ -23,16 +58,69 @@ interface Category {
 interface SubcategoriesModuleProps {
     userRole: string;
     onBack: () => void;
+    theme?: {
+        background: string;
+        surface: string;
+        primary: string;
+        text: string;
+        textSecondary: string;
+        border: string;
+    };
+    fonts?: {
+        regular: string;
+        medium: string;
+        bold: string;
+        title: string;
+    };
+    responsiveStyles?: any;
 }
 
-export default function SubcategoriesModule({ userRole, onBack }: SubcategoriesModuleProps) {
+export default function SubcategoriesModule({ 
+    userRole, 
+    onBack,
+    theme = {
+        background: '#f8fafc',
+        surface: '#ffffff',
+        primary: '#1b62fc',
+        text: '#1e293b',
+        textSecondary: '#64748b',
+        border: '#e2e8f0'
+    },
+    fonts = {
+        regular: Platform.OS === 'ios' ? 'System' : 'Roboto',
+        medium: Platform.OS === 'ios' ? 'System' : 'Roboto-Medium', 
+        bold: Platform.OS === 'ios' ? 'System' : 'Roboto-Bold',
+        title: Platform.OS === 'ios' ? 'Times' : 'serif'
+    },
+    responsiveStyles = {}
+}: SubcategoriesModuleProps) {
     const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
     const [categories, setCategories] = useState<Category[]>([]);
     const [selectedCategoryId, setSelectedCategoryId] = useState('');
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [editingId, setEditingId] = useState<string | null>(null);
-    const [loading, setLoading] = useState(false);    useEffect(() => {
+    const [loading, setLoading] = useState(false);
+    const [showModal, setShowModal] = useState(false);
+
+    // Responsive sizes
+    const responsiveSize = {
+        headerHeight: getResponsiveValue(60, 70, 80),
+        cardPadding: getResponsiveValue(12, 16, 20),
+        fontSize: {
+            title: getResponsiveValue(20, 24, 28),
+            subtitle: getResponsiveValue(14, 16, 18),
+            body: getResponsiveValue(14, 15, 16),
+            caption: getResponsiveValue(12, 13, 14)
+        },
+        spacing: {
+            xs: getResponsiveValue(4, 6, 8),
+            sm: getResponsiveValue(8, 10, 12),
+            md: getResponsiveValue(12, 16, 20),
+            lg: getResponsiveValue(16, 20, 24),
+            xl: getResponsiveValue(20, 24, 32)
+        }
+    };    useEffect(() => {
         fetchSubcategories();
         fetchCategories();
     }, []);
@@ -168,120 +256,374 @@ export default function SubcategoriesModule({ userRole, onBack }: SubcategoriesM
         setDescription('');
         setSelectedCategoryId('');
         setEditingId(null);
+        setShowModal(false);
+    };
+
+    const openModal = () => {
+        setShowModal(true);
     };
 
     const renderSubcategory = ({ item }: { item: Subcategory }) => (
-        <View style={styles.itemContainer}>
-            <View style={styles.itemContent}>
-                <Text style={styles.itemName}>{item.name}</Text>
-                <Text style={styles.itemDescription}>{item.description}</Text>
-                <Text style={styles.itemCategory}>Categoría: {item.category.name}</Text>
-                <Text style={styles.itemDate}>
-                    Creado: {new Date(item.createdAt).toLocaleDateString()}
-                </Text>
+        <View style={[
+            styles.subcategoryCard,
+            {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                width: isPhone ? '100%' : getCardWidth(),
+                padding: responsiveSize.cardPadding
+            }
+        ]}>
+            <View style={styles.subcategoryHeader}>
+                <Text style={[
+                    styles.subcategoryName,
+                    {
+                        color: theme.text,
+                        fontSize: responsiveSize.fontSize.subtitle,
+                        fontFamily: fonts.bold
+                    }
+                ]}>{item.name}</Text>
+                <View style={styles.subcategoryActions}>
+                    <TouchableOpacity
+                        style={[styles.actionButton, { backgroundColor: theme.primary }]}
+                        onPress={() => {
+                            handleEdit(item);
+                            setShowModal(true);
+                        }}
+                    >
+                        <Ionicons name="pencil" size={16} color="#fff" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.actionButton, { backgroundColor: '#ef4444' }]}
+                        onPress={() => handleDelete(item._id)}
+                    >
+                        <Ionicons name="trash" size={16} color="#fff" />
+                    </TouchableOpacity>
+                </View>
             </View>
-            <View style={styles.itemActions}>
-                <TouchableOpacity
-                    style={styles.editButton}
-                    onPress={() => handleEdit(item)}
-                >
-                    <Text style={styles.buttonText}>Editar</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                    style={styles.deleteButton}
-                    onPress={() => handleDelete(item._id)}
-                >
-                    <Text style={styles.buttonText}>Eliminar</Text>
-                </TouchableOpacity>
+            
+            <Text style={[
+                styles.subcategoryDescription,
+                {
+                    color: theme.textSecondary,
+                    fontSize: responsiveSize.fontSize.body,
+                    fontFamily: fonts.regular
+                }
+            ]}>{item.description}</Text>
+            
+            <View style={styles.subcategoryMeta}>
+                <View style={[styles.categoryTag, { backgroundColor: `${theme.primary}20` }]}>
+                    <Text style={[
+                        styles.categoryTagText,
+                        {
+                            color: theme.primary,
+                            fontSize: responsiveSize.fontSize.caption,
+                            fontFamily: fonts.medium
+                        }
+                    ]}>
+                        {item.category.name}
+                    </Text>
+                </View>
+                <Text style={[
+                    styles.subcategoryDate,
+                    {
+                        color: theme.textSecondary,
+                        fontSize: responsiveSize.fontSize.caption,
+                        fontFamily: fonts.regular
+                    }
+                ]}>
+                    {new Date(item.createdAt).toLocaleDateString()}
+                </Text>
             </View>
         </View>
     );
 
-    const renderCategorySelector = () => (
-        <View style={styles.selectorContainer}>
-            <Text style={styles.selectorLabel}>Seleccionar Categoría:</Text>
-            <View style={styles.categoryButtons}>
-                {categories.map((category) => (
-                    <TouchableOpacity
-                        key={category._id}
-                        style={[
-                            styles.categoryButton,
-                            selectedCategoryId === category._id && styles.selectedCategoryButton
-                        ]}
-                        onPress={() => setSelectedCategoryId(category._id)}
-                    >
+    const renderModalForm = () => (
+        <Modal
+            visible={showModal}
+            animationType="slide"
+            transparent={true}
+            onRequestClose={cancelEdit}
+        >
+            <View style={styles.modalOverlay}>
+                <View style={[
+                    styles.modalContent,
+                    {
+                        backgroundColor: theme.surface,
+                        borderColor: theme.border,
+                        width: getResponsiveValue(width - 40, 500, 600),
+                        maxHeight: height * 0.8
+                    }
+                ]}>
+                    {/* Modal Header */}
+                    <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
                         <Text style={[
-                            styles.categoryButtonText,
-                            selectedCategoryId === category._id && styles.selectedCategoryButtonText
+                            styles.modalTitle,
+                            {
+                                color: theme.text,
+                                fontSize: responsiveSize.fontSize.title,
+                                fontFamily: fonts.bold
+                            }
                         ]}>
-                            {category.name}
+                            {editingId ? 'Editar Subcategoría' : 'Nueva Subcategoría'}
                         </Text>
-                    </TouchableOpacity>
-                ))}
+                        <TouchableOpacity
+                            style={[styles.modalCloseButton, { backgroundColor: theme.border }]}
+                            onPress={cancelEdit}
+                        >
+                            <Ionicons name="close" size={20} color={theme.textSecondary} />
+                        </TouchableOpacity>
+                    </View>
+
+                    {/* Modal Body */}
+                    <ScrollView style={styles.modalBody}>
+                        <Text style={[
+                            styles.inputLabel,
+                            {
+                                color: theme.text,
+                                fontSize: responsiveSize.fontSize.body,
+                                fontFamily: fonts.medium
+                            }
+                        ]}>Nombre</Text>
+                        <TextInput
+                            style={[
+                                styles.input,
+                                {
+                                    borderColor: theme.border,
+                                    color: theme.text,
+                                    fontSize: responsiveSize.fontSize.body,
+                                    fontFamily: fonts.regular
+                                }
+                            ]}
+                            placeholder="Nombre de la subcategoría"
+                            placeholderTextColor={theme.textSecondary}
+                            value={name}
+                            onChangeText={setName}
+                        />
+                        
+                        <Text style={[
+                            styles.inputLabel,
+                            {
+                                color: theme.text,
+                                fontSize: responsiveSize.fontSize.body,
+                                fontFamily: fonts.medium
+                            }
+                        ]}>Descripción</Text>
+                        <TextInput
+                            style={[
+                                styles.input,
+                                styles.textArea,
+                                {
+                                    borderColor: theme.border,
+                                    color: theme.text,
+                                    fontSize: responsiveSize.fontSize.body,
+                                    fontFamily: fonts.regular
+                                }
+                            ]}
+                            placeholder="Descripción de la subcategoría"
+                            placeholderTextColor={theme.textSecondary}
+                            value={description}
+                            onChangeText={setDescription}
+                            multiline
+                            numberOfLines={3}
+                        />
+
+                        <Text style={[
+                            styles.inputLabel,
+                            {
+                                color: theme.text,
+                                fontSize: responsiveSize.fontSize.body,
+                                fontFamily: fonts.medium
+                            }
+                        ]}>Categoría</Text>
+                        <View style={styles.categorySelector}>
+                            {categories.map((category) => (
+                                <TouchableOpacity
+                                    key={category._id}
+                                    style={[
+                                        styles.categoryOption,
+                                        {
+                                            borderColor: selectedCategoryId === category._id ? theme.primary : theme.border,
+                                            backgroundColor: selectedCategoryId === category._id ? `${theme.primary}10` : 'transparent'
+                                        }
+                                    ]}
+                                    onPress={() => setSelectedCategoryId(category._id)}
+                                >
+                                    <Text style={[
+                                        styles.categoryOptionText,
+                                        {
+                                            color: selectedCategoryId === category._id ? theme.primary : theme.text,
+                                            fontSize: responsiveSize.fontSize.body,
+                                            fontFamily: selectedCategoryId === category._id ? fonts.medium : fonts.regular
+                                        }
+                                    ]}>
+                                        {category.name}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                    </ScrollView>
+
+                    {/* Modal Actions */}
+                    <View style={[styles.modalActions, { borderTopColor: theme.border }]}>
+                        <TouchableOpacity
+                            style={[styles.modalButton, styles.cancelButton]}
+                            onPress={cancelEdit}
+                        >
+                            <Text style={[
+                                styles.cancelButtonText,
+                                {
+                                    fontSize: responsiveSize.fontSize.body,
+                                    fontFamily: fonts.medium
+                                }
+                            ]}>Cancelar</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={[
+                                styles.modalButton,
+                                styles.saveButton,
+                                { backgroundColor: theme.primary },
+                                loading && { opacity: 0.6 }
+                            ]}
+                            onPress={handleSubmit}
+                            disabled={loading}
+                        >
+                            <Text style={[
+                                styles.saveButtonText,
+                                {
+                                    fontSize: responsiveSize.fontSize.body,
+                                    fontFamily: fonts.medium
+                                }
+                            ]}>
+                                {loading ? 'Guardando...' : (editingId ? 'Actualizar' : 'Crear')}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
             </View>
-        </View>
+        </Modal>
     );
 
     return (
-        <View style={styles.container}>
-            <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={onBack}>
-                    <Text style={styles.backButtonText}>← Volver</Text>
-                </TouchableOpacity>
-                <Text style={styles.title}>Gestión de Subcategorías</Text>
-            </View>
-
-            <ScrollView style={styles.formContainer}>
-                <Text style={styles.formTitle}>
-                    {editingId ? 'Editar Subcategoría' : 'Nueva Subcategoría'}
-                </Text>
-                
-                <TextInput
-                    style={styles.input}
-                    placeholder="Nombre de la subcategoría"
-                    value={name}
-                    onChangeText={setName}
-                />
-                
-                <TextInput
-                    style={[styles.input, styles.textArea]}
-                    placeholder="Descripción"
-                    value={description}
-                    onChangeText={setDescription}
-                    multiline
-                    numberOfLines={3}
-                />
-
-                {renderCategorySelector()}
-
-                <View style={styles.formButtons}>
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
+            {/* Header */}
+            <View style={[
+                styles.header,
+                {
+                    backgroundColor: theme.surface,
+                    borderBottomColor: theme.border,
+                    height: responsiveSize.headerHeight,
+                    paddingHorizontal: responsiveSize.spacing.md
+                }
+            ]}>
+                <View style={styles.headerLeft}>
                     <TouchableOpacity
-                        style={[styles.submitButton, loading && styles.disabledButton]}
-                        onPress={handleSubmit}
-                        disabled={loading}
+                        style={[styles.backButton, { backgroundColor: theme.border }]}
+                        onPress={onBack}
                     >
-                        <Text style={styles.submitButtonText}>
-                            {loading ? 'Procesando...' : (editingId ? 'Actualizar' : 'Crear')}
-                        </Text>
+                        <Ionicons name="arrow-back" size={20} color={theme.text} />
                     </TouchableOpacity>
                     
-                    {editingId && (
-                        <TouchableOpacity style={styles.cancelButton} onPress={cancelEdit}>
-                            <Text style={styles.cancelButtonText}>Cancelar</Text>
-                        </TouchableOpacity>
-                    )}
+                    <View style={styles.headerTitleContainer}>
+                        <Text style={[
+                            styles.headerTitle,
+                            {
+                                color: theme.text,
+                                fontSize: responsiveSize.fontSize.title,
+                                fontFamily: fonts.title
+                            }
+                        ]}>Subcategorías</Text>
+                        <Text style={[
+                            styles.headerSubtitle,
+                            {
+                                color: theme.textSecondary,
+                                fontSize: responsiveSize.fontSize.caption,
+                                fontFamily: fonts.regular
+                            }
+                        ]}>Gestión de subcategorías del sistema</Text>
+                    </View>
                 </View>
-            </ScrollView>
-
-            <View style={styles.listContainer}>
-                <Text style={styles.listTitle}>Subcategorías ({subcategories.length})</Text>
-                <FlatList
-                    data={subcategories}
-                    renderItem={renderSubcategory}
-                    keyExtractor={(item) => item._id}
-                    showsVerticalScrollIndicator={false}
-                />
+                
+                <TouchableOpacity
+                    style={[styles.headerButton, { backgroundColor: theme.primary }]}
+                    onPress={openModal}
+                >
+                    <Ionicons name="add" size={20} color="#fff" />
+                    {!isPhone && (
+                        <Text style={[
+                            styles.headerButtonText,
+                            {
+                                fontSize: responsiveSize.fontSize.body,
+                                fontFamily: fonts.medium
+                            }
+                        ]}>Nueva</Text>
+                    )}
+                </TouchableOpacity>
             </View>
+
+            {/* Content */}
+            <View style={styles.content}>
+                {loading ? (
+                    <View style={styles.loadingContainer}>
+                        <Text style={[
+                            styles.loadingText,
+                            {
+                                color: theme.textSecondary,
+                                fontSize: responsiveSize.fontSize.body,
+                                fontFamily: fonts.regular
+                            }
+                        ]}>Cargando subcategorías...</Text>
+                    </View>
+                ) : subcategories.length === 0 ? (
+                    <View style={styles.emptyContainer}>
+                        <Ionicons name="folder-open-outline" size={64} color={theme.textSecondary} />
+                        <Text style={[
+                            styles.emptyTitle,
+                            {
+                                color: theme.text,
+                                fontSize: responsiveSize.fontSize.subtitle,
+                                fontFamily: fonts.bold
+                            }
+                        ]}>No hay subcategorías</Text>
+                        <Text style={[
+                            styles.emptySubtitle,
+                            {
+                                color: theme.textSecondary,
+                                fontSize: responsiveSize.fontSize.body,
+                                fontFamily: fonts.regular
+                            }
+                        ]}>Crea tu primera subcategoría para comenzar</Text>
+                        <TouchableOpacity
+                            style={[styles.emptyButton, { backgroundColor: theme.primary }]}
+                            onPress={openModal}
+                        >
+                            <Ionicons name="add" size={20} color="#fff" />
+                            <Text style={[
+                                styles.emptyButtonText,
+                                {
+                                    fontSize: responsiveSize.fontSize.body,
+                                    fontFamily: fonts.medium
+                                }
+                            ]}>Crear Subcategoría</Text>
+                        </TouchableOpacity>
+                    </View>
+                ) : (
+                    <FlatList
+                        data={subcategories}
+                        renderItem={renderSubcategory}
+                        keyExtractor={(item) => item._id}
+                        numColumns={getColumns()}
+                        key={`${getColumns()}-${width}`}
+                        contentContainerStyle={[
+                            styles.subcategoriesGrid,
+                            { padding: responsiveSize.spacing.md }
+                        ]}
+                        columnWrapperStyle={getColumns() > 1 ? { gap: 16 } : undefined}
+                        showsVerticalScrollIndicator={false}
+                    />
+                )}
+            </View>
+
+            {renderModalForm()}
         </View>
     );
 }
@@ -289,189 +631,244 @@ export default function SubcategoriesModule({ userRole, onBack }: SubcategoriesM
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f5f5f5',
     },
     header: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#2196F3',
-        padding: 16,
-        paddingTop: 50,
+        justifyContent: 'space-between',
+        borderBottomWidth: 1,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 3,
     },
-    backButton: {
-        marginRight: 16,
-        padding: 8,
-    },
-    backButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
-    title: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: '#fff',
+    headerLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
         flex: 1,
     },
-    formContainer: {
-        backgroundColor: '#fff',
-        margin: 16,
-        padding: 16,
+    backButton: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 12,
+    },
+    headerTitleContainer: {
+        flex: 1,
+    },
+    headerTitle: {
+        fontWeight: '600',
+        marginBottom: 2,
+    },
+    headerSubtitle: {
+        opacity: 0.7,
+    },
+    headerButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
         borderRadius: 8,
+        gap: 8,
+    },
+    headerButtonText: {
+        color: '#fff',
+        fontWeight: '500',
+    },
+    content: {
+        flex: 1,
+    },
+    contentContainer: {
+        flexGrow: 1,
+    },
+    loadingContainer: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingTop: 100,
+    },
+    loadingText: {
+        textAlign: 'center',
+    },
+    emptyContainer: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingTop: 100,
+        gap: 16,
+    },
+    emptyTitle: {
+        fontWeight: '500',
+        textAlign: 'center',
+    },
+    emptySubtitle: {
+        textAlign: 'center',
+        marginBottom: 8,
+    },
+    emptyButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 24,
+        paddingVertical: 12,
+        borderRadius: 8,
+        gap: 8,
+    },
+    emptyButtonText: {
+        color: '#fff',
+        fontWeight: '500',
+    },
+    subcategoriesGrid: {
+        gap: 16,
+    },
+    subcategoryCard: {
+        borderRadius: 12,
+        borderWidth: 1,
+        marginBottom: 16,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
         elevation: 2,
+    },
+    subcategoryHeader: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+    },
+    subcategoryName: {
+        flex: 1,
+        fontWeight: '600',
+        marginRight: 8,
+    },
+    subcategoryActions: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    actionButton: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    subcategoryDescription: {
+        marginBottom: 12,
+        lineHeight: 20,
+    },
+    subcategoryMeta: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    categoryTag: {
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 12,
+    },
+    categoryTagText: {
+        fontWeight: '500',
+    },
+    subcategoryDate: {
+        opacity: 0.7,
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 20,
+    },
+    modalContent: {
+        borderRadius: 12,
+        borderWidth: 1,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+        elevation: 8,
+        maxHeight: '80%',
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: 20,
+        borderBottomWidth: 1,
+    },
+    modalTitle: {
+        fontWeight: '600',
+        flex: 1,
+    },
+    modalCloseButton: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: 16,
+    },
+    modalBody: {
+        padding: 20,
         maxHeight: 400,
     },
-    formTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        marginBottom: 16,
-        color: '#333',
+    inputLabel: {
+        fontWeight: '500',
+        marginBottom: 8,
     },
     input: {
         borderWidth: 1,
-        borderColor: '#ddd',
-        padding: 12,
         borderRadius: 8,
-        marginBottom: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginBottom: 16,
         fontSize: 16,
     },
     textArea: {
         height: 80,
         textAlignVertical: 'top',
     },
-    selectorContainer: {
-        marginBottom: 16,
-    },
-    selectorLabel: {
-        fontSize: 16,
-        fontWeight: 'bold',
-        marginBottom: 8,
-        color: '#333',
-    },
-    categoryButtons: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
+    categorySelector: {
         gap: 8,
     },
-    categoryButton: {
-        backgroundColor: '#f0f0f0',
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 20,
+    categoryOption: {
         borderWidth: 1,
-        borderColor: '#ddd',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginBottom: 8,
     },
-    selectedCategoryButton: {
-        backgroundColor: '#2196F3',
-        borderColor: '#2196F3',
+    categoryOptionText: {
+        fontSize: 16,
     },
-    categoryButtonText: {
-        color: '#333',
-        fontSize: 14,
-    },
-    selectedCategoryButtonText: {
-        color: '#fff',
-        fontWeight: 'bold',
-    },
-    formButtons: {
+    modalActions: {
         flexDirection: 'row',
+        padding: 20,
+        borderTopWidth: 1,
         gap: 12,
     },
-    submitButton: {
+    modalButton: {
         flex: 1,
-        backgroundColor: '#4CAF50',
-        padding: 12,
         borderRadius: 8,
         alignItems: 'center',
-    },
-    submitButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: 'bold',
+        justifyContent: 'center',
+        paddingVertical: 12,
     },
     cancelButton: {
-        flex: 1,
-        backgroundColor: '#ff9800',
-        padding: 12,
-        borderRadius: 8,
-        alignItems: 'center',
+        backgroundColor: '#6b7280',
     },
     cancelButtonText: {
         color: '#fff',
-        fontSize: 16,
-        fontWeight: 'bold',
+        fontWeight: '500',
     },
-    disabledButton: {
-        opacity: 0.6,
+    saveButton: {
+        backgroundColor: '#1b62fc',
     },
-    listContainer: {
-        flex: 1,
-        backgroundColor: '#fff',
-        margin: 16,
-        marginTop: 0,
-        padding: 16,
-        borderRadius: 8,
-        elevation: 2,
-    },
-    listTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        marginBottom: 16,
-        color: '#333',
-    },
-    itemContainer: {
-        backgroundColor: '#f9f9f9',
-        padding: 16,
-        borderRadius: 8,
-        marginBottom: 12,
-        borderLeftWidth: 4,
-        borderLeftColor: '#2196F3',
-    },
-    itemContent: {
-        marginBottom: 12,
-    },
-    itemName: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: '#333',
-        marginBottom: 4,
-    },
-    itemDescription: {
-        fontSize: 14,
-        color: '#666',
-        marginBottom: 4,
-    },
-    itemCategory: {
-        fontSize: 14,
-        color: '#2196F3',
-        fontWeight: 'bold',
-        marginBottom: 4,
-    },
-    itemDate: {
-        fontSize: 12,
-        color: '#999',
-    },
-    itemActions: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    editButton: {
-        flex: 1,
-        backgroundColor: '#ff9800',
-        padding: 8,
-        borderRadius: 6,
-        alignItems: 'center',
-    },
-    deleteButton: {
-        flex: 1,
-        backgroundColor: '#f44336',
-        padding: 8,
-        borderRadius: 6,
-        alignItems: 'center',
-    },
-    buttonText: {
+    saveButtonText: {
         color: '#fff',
-        fontSize: 14,
-        fontWeight: 'bold',
+        fontWeight: '500',
     },
 });

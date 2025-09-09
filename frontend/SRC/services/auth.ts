@@ -55,7 +55,8 @@ class AuthService {
     }
 
     // Obtener usuario almacenado
-    async getUser(): Promise<User | null> {        try {
+    async getUser(): Promise<User | null> {
+        try {
             const userString = await storageService.getItem(this.USER_KEY);
             return userString ? JSON.parse(userString) : null;
         } catch (error) {
@@ -115,7 +116,9 @@ class AuthService {
     async hasRole(role: 'admin' | 'coordinador'): Promise<boolean> {
         const user = await this.getUser();
         return user?.role === role;
-    }    // Verificar si el usuario puede eliminar
+    }
+
+    // Verificar si el usuario puede eliminar
     async canDelete(): Promise<boolean> {
         return this.hasRole('admin');
     }
@@ -127,7 +130,6 @@ class AuthService {
     }
 }
 
-// Exportar instancia del servicio
 // Exportar instancia del servicio
 export const authService = new AuthService();
 export default authService;

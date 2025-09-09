@@ -1,9 +1,10 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface SimpleAuthContextType {
     user: any;
     isAuthenticated: boolean;
-    isLoading: boolean;
+    loading: boolean;
     login: (credentials: any) => Promise<any>;
     logout: () => Promise<void>;
 }
@@ -32,6 +33,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         
         try {
             // Conectar con el backend real
+            console.log('Fetching:', 'http://localhost:5000/api/auth/login');
             const response = await fetch('http://localhost:5000/api/auth/login', {
                 method: 'POST',
                 headers: {
@@ -40,19 +42,28 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                 body: JSON.stringify(credentials),
             });
 
+            console.log('Response status:', response.status);
+            console.log('Response headers:', response.headers);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
             const result = await response.json();
+            console.log('Login result:', result);
             
             if (result.success && result.data) {
                 setUser(result.data.user);
-                // Guardar token para futuras peticiones
-                localStorage.setItem('token', result.data.token);
+                // Usar AsyncStorage en lugar de localStorage
+                await AsyncStorage.setItem('token', result.data.token);
+                await AsyncStorage.setItem('userData', JSON.stringify(result.data.user));
                 return { success: true, message: 'Login exitoso', user: result.data.user };
             } else {
                 throw new Error(result.message || 'Error en el login');
             }
-        } catch (error) {
-            console.error('Error en login:', error);
-            return { success: false, message: error.message || 'Error de conexión' };
+        } catch (error: any) {
+            console.error('Login error:', error);
+            throw error; // Re-throw para que el componente lo maneje
         } finally {
             setIsLoading(false);
         }
@@ -60,13 +71,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     const logout = async () => {
         setUser(null);
-        localStorage.removeItem('token');
+        await AsyncStorage.removeItem('token');
+        await AsyncStorage.removeItem('userData');
     };
 
-    const value = {
+    const value: SimpleAuthContextType = {
         user,
         isAuthenticated: !!user,
-        isLoading,
+        loading: isLoading,
         login,
         logout,
     };
